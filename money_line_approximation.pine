@@ -1,0 +1,110 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Money Line Approximation
+//
+// An independent, clean-room approximation of the publicly described BEHAVIOR
+// of the "Money Line" indicator by Ivan on Tech (Bullmania). This script is
+// NOT affiliated with, endorsed by, or derived from Ivan on Tech or Bullmania,
+// and contains no proprietary code. The original is closed-source; this is a
+// from-scratch reconstruction built purely from EMA + RSI logic.
+//
+// LOGIC
+//   • The "Money Line" is the average (blend) of a fast EMA (default 21) and a
+//     slow EMA (default 55) of the chosen source.
+//   • Trend is BULLISH when fast EMA > slow EMA, BEARISH when fast EMA < slow
+//     EMA. The line is colored green/red (configurable) accordingly.
+//   • A BUY marker prints below the bar where the trend flips bullish; a SELL
+//     marker prints above the bar where it flips bearish.
+//   • RSI filter: BUY signals are suppressed when RSI is already overbought
+//     (default > 75) and SELL signals are suppressed when RSI is already
+//     oversold (default < 25), to avoid signaling at exhaustion extremes.
+//   • Optional "cloud" fill between the fast and slow EMAs: green tint when
+//     bullish, fuchsia tint when bearish.
+//
+// REPAINTING
+//   All calculations use only the current symbol/timeframe (no security()
+//   calls, nothing crypto-specific), so the script works on any symbol and any
+//   timeframe. Because the EMAs use the live bar's source value, a flip can
+//   appear and disappear WHILE the current bar is still forming — this is
+//   normal intrabar movement, not lookahead repainting. Signals are final once
+//   the bar closes; alert() fires only on confirmed bar close
+//   (alert.freq_once_per_bar_close). For alertcondition()-based alerts, choose
+//   "Once Per Bar Close" in TradingView's alert dialog for the same behavior.
+// ─────────────────────────────────────────────────────────────────────────────
+
+//@version=6
+indicator("Money Line Approximation", shorttitle="Money Line (approx)", overlay=true)
+
+// ── Inputs ───────────────────────────────────────────────────────────────────
+// Moving averages
+grpMA   = "Moving Averages"
+src     = input.source(close, "Source",          group=grpMA)
+fastLen = input.int(21, "Fast EMA Length", minval=1, group=grpMA)
+slowLen = input.int(55, "Slow EMA Length", minval=1, group=grpMA)
+
+// RSI filter
+grpRSI  = "RSI Filter"
+rsiLen  = input.int(14, "RSI Length",      minval=1,               group=grpRSI)
+rsiOB   = input.int(75, "Overbought Level (suppress BUY above)",  minval=50, maxval=100, group=grpRSI)
+rsiOS   = input.int(25, "Oversold Level (suppress SELL below)",   minval=0,  maxval=50,  group=grpRSI)
+
+// Display
+grpDisp     = "Display"
+showLine    = input.bool(true, "Show Money Line",      group=grpDisp)
+showSignals = input.bool(true, "Show Buy/Sell Signals", group=grpDisp)
+showCloud   = input.bool(true, "Show EMA Cloud",        group=grpDisp)
+bullColor   = input.color(color.green,   "Bull Color",       group=grpDisp)
+bearColor   = input.color(color.red,     "Bear Color",       group=grpDisp)
+cloudBear   = input.color(color.fuchsia, "Bear Cloud Color", group=grpDisp)
+
+// ── Calculations ─────────────────────────────────────────────────────────────
+fastEma = ta.ema(src, fastLen)
+slowEma = ta.ema(src, slowLen)
+
+// The Money Line: a smoothed blend of the two EMAs
+moneyLine = (fastEma + slowEma) / 2.0
+
+rsiVal = ta.rsi(src, rsiLen)
+
+// Trend state and flips
+isBullish = fastEma > slowEma
+bullFlip  = isBullish and not isBullish[1]
+bearFlip  = not isBullish and isBullish[1]
+
+// RSI-filtered signals: don't buy into overbought, don't sell into oversold
+buySignal  = bullFlip and rsiVal <= rsiOB
+sellSignal = bearFlip and rsiVal >= rsiOS
+
+// ── Plots ────────────────────────────────────────────────────────────────────
+lineColor = isBullish ? bullColor : bearColor
+
+plot(moneyLine, "Money Line", color=lineColor, linewidth=3,
+     display = showLine ? display.all : display.none)
+
+// Invisible EMA plots used only as anchors for the cloud fill
+pFast = plot(fastEma, "Fast EMA", display=display.none, editable=false)
+pSlow = plot(slowEma, "Slow EMA", display=display.none, editable=false)
+fill(pFast, pSlow,
+     color = showCloud ? color.new(isBullish ? bullColor : cloudBear, 85) : na,
+     title = "EMA Cloud")
+
+plotshape(showSignals and buySignal,  "Buy Signal",  style=shape.triangleup,
+          location=location.belowbar, color=bullColor, size=size.small, text="BUY",
+          textcolor=bullColor)
+plotshape(showSignals and sellSignal, "Sell Signal", style=shape.triangledown,
+          location=location.abovebar, color=bearColor, size=size.small, text="SELL",
+          textcolor=bearColor)
+
+// ── Alerts ───────────────────────────────────────────────────────────────────
+// Classic alertcondition() — pick these from the "Condition" dropdown
+alertcondition(buySignal,  "Money Line Bullish Flip",
+     "Money Line flipped BULLISH on {{ticker}} ({{interval}}) at {{close}}")
+alertcondition(sellSignal, "Money Line Bearish Flip",
+     "Money Line flipped BEARISH on {{ticker}} ({{interval}}) at {{close}}")
+
+// Dynamic alert() — works with TradingView's "Any alert() function call"
+if buySignal
+    alert("Money Line flipped BULLISH on " + syminfo.ticker + " (" + timeframe.period +
+         ") at " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)
+if sellSignal
+    alert("Money Line flipped BEARISH on " + syminfo.ticker + " (" + timeframe.period +
+         ") at " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)
