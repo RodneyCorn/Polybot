@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Replace YOUR-DOMAIN.com with the site's real domain after deploying -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://YOUR-DOMAIN.com/</loc></url>
+  <url><loc>https://YOUR-DOMAIN.com/services.html</loc></url>
+  <url><loc>https://YOUR-DOMAIN.com/about.html</loc></url>
+  <url><loc>https://YOUR-DOMAIN.com/service-area.html</loc></url>
+  <url><loc>https://YOUR-DOMAIN.com/contact.html</loc></url>
+</urlset>

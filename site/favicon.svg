@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- M & D Lawn Care favicon: grass blades on forest green -->
+  <rect width="32" height="32" rx="6" fill="#2D5016"/>
+  <path d="M7 25c1.5-6 2-11 1-16 3 3 4.5 8 4 13M16 25c-.5-7 1-13 4-18 1 6 0 13-2 18M25 25c-1-4-1-8 1-12 1.5 4 1.5 8 .5 12"
+        stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" fill="none"/>
+</svg>
